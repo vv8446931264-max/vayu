@@ -26,6 +26,9 @@
     "zod": "^3.25.17"
   },
   "devDependencies": {
+    "@aws-sdk/client-lambda": "^3.1200.0",
+    "@aws-sdk/client-polly": "^3.1200.0",
+    "@aws-sdk/client-sns": "^3.1200.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
@@ -37,7 +40,8 @@
     "postcss": "^8.4.0",
     "prettier": "^3.4.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.0",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
     "vitest": "^2.1.0"
   },
   "engines": {
