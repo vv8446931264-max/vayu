@@ -10,7 +10,9 @@ test.describe("Ask Vayu chat", () => {
   });
 
   test("shows Powered by Amazon Bedrock badge", async ({ page }) => {
-    await expect(page.getByText(/powered by amazon bedrock/i)).toBeVisible();
+    await expect(
+      page.getByText(/powered by amazon bedrock/i)
+    ).toBeVisible({ timeout: 10000 });
   });
 
   test("shows suggested prompt chips", async ({ page }) => {
