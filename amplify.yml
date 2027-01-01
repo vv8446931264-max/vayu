@@ -7,6 +7,7 @@ frontend:
         - npm install
     build:
       commands:
+        - cd packages/engine && npx tsc && cd ../..
         - npx next build
   artifacts:
     baseDirectory: .next
