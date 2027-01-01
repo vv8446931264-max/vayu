@@ -50,6 +50,13 @@ export default function AuthPage() {
           )}
         </div>
 
+        <button
+          onClick={handleGuest}
+          className="mt-4 w-full rounded-xl border-2 border-dashed border-slate-300 py-3 text-sm font-medium text-slate-500 transition-colors hover:border-sky-400 hover:text-sky-600 dark:border-slate-600 dark:text-slate-400 dark:hover:border-sky-500 dark:hover:text-sky-400"
+        >
+          Continue as Guest (no sign-up needed)
+        </button>
+
         <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
           Powered by AWS Amplify + Bedrock
         </p>
