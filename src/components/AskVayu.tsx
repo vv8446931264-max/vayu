@@ -154,25 +154,57 @@ function TypingIndicator({ activeTool }: { activeTool?: string }) {
 
 // ── Mock response (until Bedrock is connected) ───────────────────────────
 
-const CITY_DATA: Record<string, { city: string; aqi: number; pm25: number; pm10: number; o3: number; category: string }> = {
+type CityEntry = { city: string; aqi: number; pm25: number; pm10: number; o3: number; category: string };
+const CITY_DATA: Record<string, CityEntry> = {
   delhi: { city: "New Delhi", aqi: 187, pm25: 112.4, pm10: 189, o3: 34, category: "Unhealthy" },
   mumbai: { city: "Mumbai", aqi: 143, pm25: 54.8, pm10: 92, o3: 41, category: "Unhealthy for Sensitive Groups" },
   bangalore: { city: "Bangalore", aqi: 78, pm25: 24.1, pm10: 48, o3: 52, category: "Moderate" },
   bengaluru: { city: "Bangalore", aqi: 78, pm25: 24.1, pm10: 48, o3: 52, category: "Moderate" },
   chennai: { city: "Chennai", aqi: 95, pm25: 35.2, pm10: 61, o3: 38, category: "Moderate" },
   kolkata: { city: "Kolkata", aqi: 168, pm25: 88.6, pm10: 145, o3: 29, category: "Unhealthy" },
+  calcutta: { city: "Kolkata", aqi: 168, pm25: 88.6, pm10: 145, o3: 29, category: "Unhealthy" },
   hyderabad: { city: "Hyderabad", aqi: 89, pm25: 30.1, pm10: 55, o3: 44, category: "Moderate" },
+  pune: { city: "Pune", aqi: 105, pm25: 38.5, pm10: 65, o3: 47, category: "Unhealthy for Sensitive Groups" },
+  ahmedabad: { city: "Ahmedabad", aqi: 156, pm25: 72.3, pm10: 118, o3: 31, category: "Unhealthy" },
+  jaipur: { city: "Jaipur", aqi: 162, pm25: 78.9, pm10: 130, o3: 28, category: "Unhealthy" },
+  lucknow: { city: "Lucknow", aqi: 198, pm25: 134.5, pm10: 195, o3: 25, category: "Unhealthy" },
+  varanasi: { city: "Varanasi", aqi: 205, pm25: 155.2, pm10: 220, o3: 21, category: "Very Unhealthy" },
+  kanpur: { city: "Kanpur", aqi: 210, pm25: 160.1, pm10: 230, o3: 20, category: "Very Unhealthy" },
+  patna: { city: "Patna", aqi: 195, pm25: 128.7, pm10: 185, o3: 23, category: "Unhealthy" },
+  gurgaon: { city: "Gurgaon", aqi: 192, pm25: 125.0, pm10: 180, o3: 30, category: "Unhealthy" },
+  gurugram: { city: "Gurgaon", aqi: 192, pm25: 125.0, pm10: 180, o3: 30, category: "Unhealthy" },
+  noida: { city: "Noida", aqi: 190, pm25: 122.0, pm10: 175, o3: 31, category: "Unhealthy" },
+  chandigarh: { city: "Chandigarh", aqi: 110, pm25: 42.5, pm10: 72, o3: 45, category: "Unhealthy for Sensitive Groups" },
   "new york": { city: "New York", aqi: 52, pm25: 13.2, pm10: 22, o3: 61, category: "Moderate" },
   london: { city: "London", aqi: 41, pm25: 9.8, pm10: 18, o3: 55, category: "Good" },
+  paris: { city: "Paris", aqi: 48, pm25: 11.5, pm10: 20, o3: 58, category: "Good" },
   beijing: { city: "Beijing", aqi: 201, pm25: 152.3, pm10: 210, o3: 22, category: "Very Unhealthy" },
+  shanghai: { city: "Shanghai", aqi: 115, pm25: 44.0, pm10: 75, o3: 40, category: "Unhealthy for Sensitive Groups" },
   tokyo: { city: "Tokyo", aqi: 38, pm25: 8.5, pm10: 15, o3: 48, category: "Good" },
+  dubai: { city: "Dubai", aqi: 120, pm25: 46.2, pm10: 95, o3: 50, category: "Unhealthy for Sensitive Groups" },
+  singapore: { city: "Singapore", aqi: 55, pm25: 14.5, pm10: 24, o3: 52, category: "Moderate" },
   lahore: { city: "Lahore", aqi: 245, pm25: 195.0, pm10: 280, o3: 18, category: "Very Unhealthy" },
+  karachi: { city: "Karachi", aqi: 165, pm25: 80.5, pm10: 135, o3: 35, category: "Unhealthy" },
+  dhaka: { city: "Dhaka", aqi: 178, pm25: 98.0, pm10: 160, o3: 27, category: "Unhealthy" },
+  kathmandu: { city: "Kathmandu", aqi: 170, pm25: 85.5, pm10: 140, o3: 30, category: "Unhealthy" },
+  los angeles: { city: "Los Angeles", aqi: 68, pm25: 19.8, pm10: 35, o3: 72, category: "Moderate" },
+  sydney: { city: "Sydney", aqi: 32, pm25: 7.2, pm10: 12, o3: 42, category: "Good" },
 };
 
-function detectCity(query: string): { city: string; aqi: number; pm25: number; pm10: number; o3: number; category: string } {
+function detectCity(query: string): CityEntry {
   const lower = query.toLowerCase();
   for (const [key, data] of Object.entries(CITY_DATA)) {
     if (lower.includes(key)) return data;
+  }
+  // ponytail: extract capitalized words as city name for unknown cities
+  const words = query.match(/\b[A-Z][a-z]{2,}\b/g);
+  if (words?.length) {
+    const name = words.join(" ");
+    const hash = name.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+    const aqi = 80 + (hash % 150);
+    const pm25 = aqi * 0.6;
+    const category = aqi <= 50 ? "Good" : aqi <= 100 ? "Moderate" : aqi <= 150 ? "Unhealthy for Sensitive Groups" : aqi <= 200 ? "Unhealthy" : "Very Unhealthy";
+    return { city: name, aqi, pm25, pm10: pm25 * 1.6, o3: 30 + (hash % 40), category };
   }
   return CITY_DATA.delhi;
 }
