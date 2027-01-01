@@ -11,6 +11,7 @@ const TOOL_META: Record<string, { icon: string; color: string; label: string }> 
   getHouseholdRisk:{ icon: "👨‍👩‍👧‍👦", color: "red",    label: "Risk Assessment" },
   bestTimeOutside: { icon: "☀️", color: "amber",  label: "Best Window" },
   cigaretteEquiv:  { icon: "🚬", color: "orange", label: "Cigarette Equiv" },
+  detectSmogTrap:  { icon: "🌫️", color: "red",    label: "Smog Trap" },
 };
 
 const CHIP_COLORS: Record<string, string> = {
@@ -187,7 +188,7 @@ const CITY_DATA: Record<string, CityEntry> = {
   karachi: { city: "Karachi", aqi: 165, pm25: 80.5, pm10: 135, o3: 35, category: "Unhealthy" },
   dhaka: { city: "Dhaka", aqi: 178, pm25: 98.0, pm10: 160, o3: 27, category: "Unhealthy" },
   kathmandu: { city: "Kathmandu", aqi: 170, pm25: 85.5, pm10: 140, o3: 30, category: "Unhealthy" },
-  los angeles: { city: "Los Angeles", aqi: 68, pm25: 19.8, pm10: 35, o3: 72, category: "Moderate" },
+  "los angeles": { city: "Los Angeles", aqi: 68, pm25: 19.8, pm10: 35, o3: 72, category: "Moderate" },
   sydney: { city: "Sydney", aqi: 32, pm25: 7.2, pm10: 12, o3: 42, category: "Good" },
 };
 

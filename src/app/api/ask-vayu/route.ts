@@ -121,18 +121,21 @@ function extractCityQuery(message: string): string | null {
 
 // ── Detect intent ─────────────────────────────────────────────────────────
 
-type Intent = "air_now" | "forecast" | "indoor" | "risk" | "compare" | "smog" | "general";
+type Intent = "air_now" | "forecast" | "indoor" | "risk" | "compare" | "smog" | "general" | "explain" | "tips" | "cigarette";
 
 function detectIntents(message: string): Intent[] {
   const lower = message.toLowerCase();
   const intents: Intent[] = [];
   if (lower.includes("forecast") || lower.includes("tomorrow") || lower.includes("next") || lower.includes("predict") || lower.includes("today")) intents.push("forecast");
   if (lower.includes("indoor") || lower.includes("home") || lower.includes("purifier") || lower.includes("window")) intents.push("indoor");
-  if (lower.includes("risk") || lower.includes("child") || lower.includes("asthma") || lower.includes("family") || lower.includes("health")) intents.push("risk");
+  if (lower.includes("risk") || lower.includes("child") || lower.includes("asthma") || lower.includes("family") || lower.includes("health") || lower.includes("pregnant") || lower.includes("elderly") || lower.includes("baby")) intents.push("risk");
   if (lower.includes("compare") || lower.includes(" vs ") || lower.includes("versus")) intents.push("compare");
   if (lower.includes("smog") || lower.includes("inversion") || lower.includes("trap")) intents.push("smog");
+  if (lower.includes("cigarette") || lower.includes("smoking") || lower.includes("smoke equiv")) intents.push("cigarette");
+  if (lower.includes("what is") || lower.includes("what's") || lower.includes("explain") || lower.includes("how does") || lower.includes("tell me about") || lower.includes("meaning")) intents.push("explain");
+  if (lower.includes("tip") || lower.includes("advice") || lower.includes("protect") || lower.includes("how to") || lower.includes("what can i") || lower.includes("what should")) intents.push("tips");
   if (lower.includes("air") || lower.includes("aqi") || lower.includes("quality") || lower.includes("pollution") || lower.includes("right now") || lower.includes("safe")) intents.push("air_now");
-  if (intents.length === 0) intents.push("general");
+  if (intents.length === 0) intents.push("air_now", "general");
   return [...new Set(intents)];
 }
 
@@ -147,8 +150,37 @@ function aqiCategory(aqi: number): string {
   return "Hazardous";
 }
 
-function generateResponse(city: string, intents: Intent[], tools: ToolCall[]): string {
+// ponytail: knowledge base for explain/tips intents — no LLM needed
+const KNOWLEDGE: Record<string, string> = {
+  aqi: "**AQI (Air Quality Index)** is a standardized scale from 0–500 that tells you how clean or polluted the air is. 0–50 is Good (green), 51–100 Moderate (yellow), 101–150 Unhealthy for Sensitive Groups, 151–200 Unhealthy, 201–300 Very Unhealthy, and 301+ is Hazardous. Different countries use different standards — India uses NAQI while the US uses EPA AQI. Vayu auto-detects the right standard for each city.",
+  pm25: "**PM2.5** are tiny particles less than 2.5 microns (30× thinner than a human hair) that penetrate deep into your lungs and bloodstream. They come from vehicle exhaust, construction, cooking fires, and industrial emissions. WHO recommends annual average PM2.5 below 5 µg/m³, but many cities in South Asia regularly exceed 100 µg/m³.",
+  cigarette: "The **cigarette equivalence** is based on research by Berkeley Earth: every 22 µg/m³ of PM2.5 breathed for 24 hours equals roughly one cigarette. In cities like Delhi (PM2.5 often 200+), residents effectively \"smoke\" 8–10 cigarettes daily just by breathing.",
+  indoor: "**Indoor air** is typically 30–70% less polluted than outdoor air with windows closed. An air purifier with HEPA filter can reduce PM2.5 by 50–80%. Avoid burning incense, candles, or using gas stoves without ventilation. Keep windows closed when AQI > 100. Indoor plants help a little, but purifiers are far more effective.",
+  protect: "**How to protect yourself**: (1) Check AQI before going out — avoid exercise outdoors when AQI > 100. (2) Wear an N95 mask when AQI > 150. (3) Use a HEPA air purifier indoors. (4) Keep windows closed during high pollution hours (typically early morning and evening). (5) Children, elderly, and those with asthma/heart conditions should stay indoors when AQI > 100.",
+  children: "**Children are extra vulnerable** to air pollution — they breathe faster, spend more time outdoors, and their lungs are still developing. Studies show long-term PM2.5 exposure can reduce lung development by up to 10% in children. Keep kids indoors when AQI > 100, and ensure schools have air filtration.",
+  smog: "A **smog trap** (temperature inversion) happens when a layer of warm air sits above cool air near the ground, trapping pollutants close to the surface. Common in winter mornings in cities surrounded by mountains or near rivers. Delhi, Beijing, and Lahore are notorious for smog traps. Vayu detects these using temperature, wind speed, and humidity data.",
+};
+
+function pickKnowledge(message: string): string | null {
+  const lower = message.toLowerCase();
+  if (lower.includes("cigarette") || lower.includes("smoking")) return KNOWLEDGE.cigarette;
+  if (lower.includes("pm2.5") || lower.includes("pm 2.5") || lower.includes("particulate")) return KNOWLEDGE.pm25;
+  if (lower.includes("indoor") || lower.includes("purifier") || lower.includes("home air")) return KNOWLEDGE.indoor;
+  if (lower.includes("child") || lower.includes("kid") || lower.includes("baby") || lower.includes("school")) return KNOWLEDGE.children;
+  if (lower.includes("smog") || lower.includes("inversion") || lower.includes("trap")) return KNOWLEDGE.smog;
+  if (lower.includes("protect") || lower.includes("safe") || lower.includes("how to") || lower.includes("tip") || lower.includes("advice") || lower.includes("what should")) return KNOWLEDGE.protect;
+  if (lower.includes("aqi") || lower.includes("air quality index") || lower.includes("what is")) return KNOWLEDGE.aqi;
+  return null;
+}
+
+function generateResponse(city: string, intents: Intent[], tools: ToolCall[], message: string): string {
   const parts: string[] = [];
+
+  // Handle educational/explanation intents first
+  if (intents.includes("explain") || intents.includes("tips")) {
+    const kb = pickKnowledge(message);
+    if (kb) parts.push(kb);
+  }
 
   for (const tool of tools) {
     const out = tool.output as Record<string, unknown>;
@@ -160,19 +192,32 @@ function generateResponse(city: string, intents: Intent[], tools: ToolCall[]): s
         const pm25 = out.pm25 as number;
         const cig = out.cigarettes as number;
         const whoX = (pm25 / 15).toFixed(1);
+
+        // Conversational intro varies by severity
+        let intro: string;
+        if (aqi <= 50) intro = `Great news! The air in **${city}** is **${cat}** right now.`;
+        else if (aqi <= 100) intro = `The air in **${city}** is **${cat}** — acceptable, but sensitive individuals should be cautious.`;
+        else if (aqi <= 150) intro = `Heads up — the air in **${city}** is **${cat}**. Sensitive groups (children, elderly, asthma) should limit outdoor time.`;
+        else if (aqi <= 200) intro = `The air in **${city}** is **${cat}** — everyone may start experiencing health effects.`;
+        else if (aqi <= 300) intro = `⚠️ The air in **${city}** is **Very Unhealthy**. Avoid prolonged outdoor activities.`;
+        else intro = `🚨 **HAZARDOUS** air quality in **${city}**! Stay indoors, use air purifiers, and wear N95 masks if you must go out.`;
+
         parts.push(
-          `The current air quality in **${city}** is **${cat}** with a US EPA AQI of **${aqi}**. ` +
-          `PM2.5 is at ${pm25.toFixed(1)} µg/m³ (${whoX}× WHO guideline). ` +
-          (cig > 0.5 ? `Breathing this air for 24 hours ≈ smoking **${cig.toFixed(1)} cigarettes**.` : "Air quality is within safe limits.")
+          `${intro} US EPA AQI: **${aqi}** | PM2.5: ${pm25.toFixed(1)} µg/m³ (${whoX}× WHO guideline).` +
+          (cig > 0.5 ? ` Breathing this for 24h ≈ **${cig.toFixed(1)} cigarettes**.` : "")
         );
         break;
       }
       case "getForecast": {
         const bw = out.bestWindow as Record<string, unknown>;
         if (bw) {
+          const startH = bw.startHour as number;
+          const endH = (bw.endHour as number) + 1;
+          const avgPm = (bw.avgPm25 as number).toFixed(0);
+          const period = startH < 12 ? "morning" : startH < 17 ? "afternoon" : "evening";
           parts.push(
-            `**Forecast**: The best time to go outside is around **${bw.startHour}:00 – ${(bw.endHour as number) + 1}:00** ` +
-            `when PM2.5 drops to ~${(bw.avgPm25 as number).toFixed(0)} µg/m³.`
+            `**Best time outside**: **${startH}:00 – ${endH}:00** (${period}) when PM2.5 drops to ~${avgPm} µg/m³. ` +
+            `Plan walks, exercise, or outdoor play during this window.`
           );
         }
         break;
@@ -182,8 +227,8 @@ function generateResponse(city: string, intents: Intent[], tools: ToolCall[]): s
         const pct = out.reductionPercent as number;
         const recs = out.recommendations as string[];
         parts.push(
-          `**Indoor air**: With windows closed, indoor PM2.5 ≈ ${indoor.toFixed(0)} µg/m³ (${pct.toFixed(0)}% lower than outside). ` +
-          (recs?.length ? `💡 ${recs[0]}` : "")
+          `**Indoor air**: With windows closed, indoor PM2.5 ≈ **${indoor.toFixed(0)} µg/m³** (${pct.toFixed(0)}% lower than outside). ` +
+          (recs?.length ? recs.slice(0, 2).map(r => `💡 ${r}`).join(" ") : "Keep windows closed and consider a HEPA purifier.")
         );
         break;
       }
@@ -192,22 +237,22 @@ function generateResponse(city: string, intents: Intent[], tools: ToolCall[]): s
         const rec = out.recommendation as string;
         const stay = out.shouldStayIndoor as boolean;
         parts.push(
-          `**Health risk**: ${level}. ${rec} ` +
-          (stay ? "It's best to stay indoors." : `Up to ${out.maxOutdoorMinutes} minutes outdoors is okay.`)
+          `**Health risk**: **${level}**. ${rec} ` +
+          (stay ? "Keep vulnerable family members indoors with air purification." : `Up to ${out.maxOutdoorMinutes} minutes outdoors is okay for healthy adults.`)
         );
         break;
       }
       case "detectSmogTrap": {
         const trapped = out.isTrapped as boolean;
         const desc = out.description as string;
-        parts.push(`**Smog trap**: ${trapped ? "⚠️ Yes" : "✅ No"} — ${desc}`);
+        parts.push(`**Smog trap**: ${trapped ? "⚠️ Temperature inversion detected" : "✅ No inversion"} — ${desc}`);
         break;
       }
     }
   }
 
   if (parts.length === 0) {
-    return `I can help you with air quality! Try asking:\n- "AQI for Mumbai"\n- "Is it safe to go outside in Delhi?"\n- "Air quality forecast for Bangalore"\n- "Indoor air tips"\n- "Health risks for children"`;
+    return `I'm **Vayu**, your air quality guardian! I can tell you:\n\n🌡️ **Live AQI** for any city on Earth\n📊 **Forecasts** and best time to go outside\n🏠 **Indoor air quality** tips\n👨‍👩‍👧‍👦 **Family risk assessment**\n🚬 **Cigarette equivalence** of your air\n🌫️ **Smog trap** detection\n\nTry: *"AQI for Mumbai"*, *"Is it safe outside in Delhi?"*, or *"What is PM2.5?"*`;
   }
 
   return parts.join("\n\n");
@@ -271,7 +316,7 @@ export async function POST(req: NextRequest) {
         windSpeedMs: air.windSpeed ?? 2,
         humidityPercent: air.humidity ?? 60,
       });
-      if ((trap as Record<string, unknown>).isTrapped) {
+      if ((trap as unknown as Record<string, unknown>).isTrapped) {
         tools.push({ name: "detectSmogTrap", input: {}, output: trap, durationMs: 1 });
       }
     }
@@ -320,7 +365,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const answer = generateResponse(cityName, intents, tools);
+  const answer = generateResponse(cityName, intents, tools, message);
 
   return NextResponse.json({
     answer,
