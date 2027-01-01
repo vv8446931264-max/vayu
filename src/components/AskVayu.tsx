@@ -154,6 +154,29 @@ function TypingIndicator({ activeTool }: { activeTool?: string }) {
 
 // ── Mock response (until Bedrock is connected) ───────────────────────────
 
+const CITY_DATA: Record<string, { city: string; aqi: number; pm25: number; pm10: number; o3: number; category: string }> = {
+  delhi: { city: "New Delhi", aqi: 187, pm25: 112.4, pm10: 189, o3: 34, category: "Unhealthy" },
+  mumbai: { city: "Mumbai", aqi: 143, pm25: 54.8, pm10: 92, o3: 41, category: "Unhealthy for Sensitive Groups" },
+  bangalore: { city: "Bangalore", aqi: 78, pm25: 24.1, pm10: 48, o3: 52, category: "Moderate" },
+  bengaluru: { city: "Bangalore", aqi: 78, pm25: 24.1, pm10: 48, o3: 52, category: "Moderate" },
+  chennai: { city: "Chennai", aqi: 95, pm25: 35.2, pm10: 61, o3: 38, category: "Moderate" },
+  kolkata: { city: "Kolkata", aqi: 168, pm25: 88.6, pm10: 145, o3: 29, category: "Unhealthy" },
+  hyderabad: { city: "Hyderabad", aqi: 89, pm25: 30.1, pm10: 55, o3: 44, category: "Moderate" },
+  "new york": { city: "New York", aqi: 52, pm25: 13.2, pm10: 22, o3: 61, category: "Moderate" },
+  london: { city: "London", aqi: 41, pm25: 9.8, pm10: 18, o3: 55, category: "Good" },
+  beijing: { city: "Beijing", aqi: 201, pm25: 152.3, pm10: 210, o3: 22, category: "Very Unhealthy" },
+  tokyo: { city: "Tokyo", aqi: 38, pm25: 8.5, pm10: 15, o3: 48, category: "Good" },
+  lahore: { city: "Lahore", aqi: 245, pm25: 195.0, pm10: 280, o3: 18, category: "Very Unhealthy" },
+};
+
+function detectCity(query: string): { city: string; aqi: number; pm25: number; pm10: number; o3: number; category: string } {
+  const lower = query.toLowerCase();
+  for (const [key, data] of Object.entries(CITY_DATA)) {
+    if (lower.includes(key)) return data;
+  }
+  return CITY_DATA.delhi;
+}
+
 async function mockAskVayu(
   message: string,
 ): Promise<{ content: string; toolCalls: ToolCall[] }> {
@@ -161,12 +184,13 @@ async function mockAskVayu(
 
   const lower = message.toLowerCase();
   const toolCalls: ToolCall[] = [];
+  const cityData = detectCity(lower);
 
   if (lower.includes("air") || lower.includes("aqi") || lower.includes("right now")) {
     toolCalls.push({
       name: "getAirNow",
-      input: { locationId: "loc_demo_delhi" },
-      output: { aqiUsEpa: 187, pm25: 112.4, pm10: 189, o3: 34, city: "New Delhi", dominantPollutant: "PM2.5" },
+      input: { locationId: `loc_${cityData.city.toLowerCase().replace(/\s/g, "_")}` },
+      output: { aqiUsEpa: cityData.aqi, pm25: cityData.pm25, pm10: cityData.pm10, o3: cityData.o3, city: cityData.city, category: cityData.category, dominantPollutant: "PM2.5" },
       durationMs: 142,
     });
   }
@@ -229,11 +253,14 @@ function generateMockResponse(query: string, tools: ToolCall[]): string {
 
   for (const tool of tools) {
     switch (tool.name) {
-      case "getAirNow":
+      case "getAirNow": {
+        const aqiOut = tool.output as Record<string, unknown>;
+        const whoMultiple = ((aqiOut.pm25 as number) / 15).toFixed(1);
         parts.push(
-          `The current air quality in New Delhi is **Unhealthy** with a US EPA AQI of **187**. PM2.5 is at 112.4 µg/m³, which is the dominant pollutant. This is roughly 7.5× the WHO guideline of 15 µg/m³.`,
+          `The current air quality in ${aqiOut.city} is **${aqiOut.category ?? "Unhealthy"}** with a US EPA AQI of **${aqiOut.aqiUsEpa}**. PM2.5 is at ${aqiOut.pm25} µg/m³, which is the dominant pollutant. This is roughly ${whoMultiple}× the WHO guideline of 15 µg/m³.`,
         );
         break;
+      }
       case "getForecast":
         parts.push(
           `Looking at the next 24 hours, PM2.5 will peak at **198 µg/m³ around 7:00 AM** (morning inversion traps pollution). The best air will be around **2:00 PM** when winds pick up, dropping to 67 µg/m³.`,
