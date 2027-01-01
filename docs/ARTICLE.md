@@ -1,73 +1,69 @@
 # Vayu: How I Built a Family Air Quality Guardian That Works for Any City on Earth
 
-21 of the world's 30 most polluted cities are in India. Delhi's winter AQI routinely exceeds 400 — a level the WHO classifies as hazardous. Families — especially children, elderly, and those with asthma — need actionable guidance, not just a number.
+Picture a mother in Delhi at 6 AM, phone in hand, trying to decide if her five-year-old can walk to school. The AQI app says 285. Is that bad? Bad enough to keep him home? What about her mother-in-law, who has asthma — should she skip her morning walk? And the kerosene stove they cook on — is the air inside actually worse than outside?
 
-I built Vayu to be that guidance.
+She has data. What she doesn't have is an answer.
 
-## The Problem No One Is Solving
+I built Vayu to be that answer.
 
-Air quality data exists. Government agencies publish it. Apps display it. But there is a gap between a raw AQI number and the question a mother actually asks: *"Is it safe for my five-year-old to walk to school right now?"*
+## The Gap Between Data and Decision
 
-Existing air quality apps show you a number and a color. They don't know that your grandmother has asthma, that your toddler's lungs are still developing, or that you cook with biomass fuel that raises indoor PM2.5 to levels worse than the air outside. They don't tell you the best two-hour window to take your child to the park, or how adding an air purifier would change your living room's air quality.
+Air quality apps show you a number and a color. They don't know your grandmother has asthma, that your toddler's lungs are still developing, or that your cooking fuel raises indoor PM2.5 to levels worse than the street outside. They don't find the safest two-hour window for a park visit, or tell you how adding a $40 air purifier would change your living room's air.
 
-Families don't need more data. They need personalized, health-aware answers they can trust.
+Families don't need more data. They need personalized, health-aware answers they can trust — especially when the stakes are a child's lungs.
 
-## The Solution: AI Explains, Code Computes
+## The Core Idea: AI Explains, Code Computes
 
-Vayu is your family's air quality guardian. You set up a household — add each family member with their age, health conditions, and daily routine — and Vayu gives you personalized, real-time guidance.
+Here is the problem with using AI for health: it hallucinates. And in health, a hallucinated number isn't a UX problem — it's a safety problem.
 
-The core design principle is what I call **"AI explains, code computes."** Every number you see in Vayu comes from a deterministic TypeScript engine: AQI calculations across four international standards, indoor PM2.5 estimation based on ventilation and cooking fuel, health risk scores calibrated to medical literature, and cigarette equivalence using the Berkeley Earth methodology. These are pure functions with 104 unit tests. They don't hallucinate. They don't drift.
+So I split the system in two. **Every number in Vayu comes from a deterministic TypeScript engine** — AQI calculations across 4 international standards (US EPA, India CPCB, Europe EEA, China MEE), indoor PM2.5 estimation from ventilation and cooking fuel models, health risk scores calibrated to medical literature, cigarette equivalence via the Berkeley Earth methodology. Pure functions. 104 unit tests. They don't drift, they don't guess.
 
-Amazon Bedrock enters only as the narrator. When you ask Vayu a question — "Is it safe for my kid to play outside?" — Bedrock calls the engine's tools, reads the computed results, and explains them in plain language. The AI never invents a number. Every claim is grounded in a tool call the user can see, displayed as chips in the chat interface. This is not a chatbot with a disclaimer. It is a computation engine with a conversational interface.
+Amazon Bedrock enters only as the narrator. When you ask "Is it safe for my kid to play outside?", Bedrock calls 6 specialized tools — `getAirNow`, `computeIndoor`, `getHouseholdRisk`, `getForecast`, `compareLocations`, `detectSmogTrap` — reads the computed results, and explains them in plain language. The AI never invents a number. Every claim is grounded in a tool call the user can see, displayed as chips in the chat UI.
 
-## Architecture: 13 AWS Services Working Together
+This isn't a chatbot with a disclaimer. It's a computation engine with a conversational interface.
 
-Vayu is built entirely on AWS Amplify Gen 2, using 13 services:
+## Why These 13 AWS Services
 
-**The foundation** is Amplify Hosting (CloudFront CDN), Amplify Auth (Cognito with email sign-up and guest access), Amplify Data (AppSync GraphQL with DynamoDB and real-time subscriptions), Amplify AI Kit (Bedrock integration with tool-calling), Amplify Functions (Lambda for background processing), and Amplify Storage (S3).
+Every service choice was deliberate.
 
-**The intelligence layer** is Amazon Bedrock, configured with six callable tools: `getAirNow`, `computeIndoor`, `getHouseholdRisk`, `getForecast`, `compareLocations`, and `detectSmogTrap`. Bedrock Guardrails blocks health misinformation — the AI cannot recommend stopping medication or ignoring medical advice.
+**Amplify Gen 2** is the foundation — not Gen 3, because Gen 2's AppSync subscriptions give me real-time dashboard updates across devices, and its AI Kit has the tool-calling integration I need for grounded AI answers. Auth with Cognito gives me email sign-up plus guest access (judges shouldn't have to create an account). Data with DynamoDB and GraphQL handles 8 models — households, members, locations, readings, plans, alerts — with owner-scoped auth rules so families see only their own data.
 
-**The notification layer** uses Amazon EventBridge Scheduler to poll saved locations hourly, evaluate per-member risk rules, and fire Amazon SNS email alerts when air quality crosses a member's personal threshold. A child with asthma triggers at a different level than a healthy adult.
+**Amazon Bedrock** was chosen over rolling my own LLM integration because Amplify AI Kit's native tool-calling meant I could wire 6 engine functions to the model without building a custom orchestration layer. Bedrock Guardrails blocks health misinformation — the AI cannot recommend stopping medication or ignoring medical advice.
 
-**The accessibility layer** uses Amazon Polly for text-to-speech in 11 languages — Hindi, Bengali, Tamil, Telugu, Marathi, Punjabi, English, Spanish, Portuguese, French, and Mandarin — and Amazon Translate for dynamic UI translation. A grandmother in rural India who cannot read can tap a button and hear her daily air quality plan spoken aloud.
+**EventBridge Scheduler + SNS** over a simple cron because per-member risk thresholds need evaluation: a child with asthma triggers an alert at a different AQI than a healthy adult. The Lambda polls saved locations hourly, evaluates each member's rules, and fires personalized email alerts only when they matter.
 
-Amazon CloudWatch provides observability across every Lambda invocation and API call.
+**Amazon Polly** over browser TTS because it supports 11 languages with natural voices — Hindi, Bengali, Tamil, Telugu, Marathi, Punjabi, English, Spanish, Portuguese, French, Mandarin. A grandmother in rural India who cannot read can tap one button and hear her daily plan spoken aloud. That's not a feature — that's access.
 
-## Global Coverage, Local Intelligence
+CloudWatch ties it all together with observability across every Lambda invocation and API call.
 
-Vayu works for any city on Earth. Air quality data comes from Open-Meteo's CAMS API, which aggregates Copernicus satellite data and ground station measurements worldwide — free, no API key required, covering 190+ countries.
+## Global by Default
 
-When you search for a city, Vayu automatically detects the appropriate AQI standard: US EPA for American cities, CPCB for India, EEA for Europe, MEE for China. The same engine, the same UI, locally relevant numbers.
+Vayu works for any city on Earth. Air data comes from Open-Meteo's CAMS API — Copernicus satellite data plus ground stations, 190+ countries, free, no API key. When you search for a city, Vayu auto-detects the local AQI standard. Same engine, same UI, locally correct numbers.
 
-## Features That Protect Families
+## The Features That Change Behavior
 
-The dashboard shows everything at a glance: a gradient AQI gauge, six pollutant cards with color-coded severity bars, cigarette equivalence ("breathing this air is like smoking 7.7 cigarettes a day"), and the best two-hour window to go outside based on hourly PM2.5 forecasts.
+The dashboard shows a gradient AQI gauge, six pollutant cards, cigarette equivalence ("breathing this air is like smoking 7.7 cigarettes a day"), and the best two-hour window to go outside.
 
-The **what-if simulator** lets you experiment: toggle windows open, switch cooking fuel from biomass to LPG, add an air purifier — and watch the estimated indoor PM2.5 update in real time. This is the feature that changes behavior, because it shows families the levers they can actually pull.
+But the feature I'm proudest of is the **what-if simulator**. Toggle windows open. Switch from biomass to LPG. Add a purifier. Watch indoor PM2.5 update live. This changes behavior because it shows families the levers they actually control.
 
-The **family risk assessment** evaluates each member individually. A "Moderate" AQI that is fine for a healthy adult can be "Severe" for a child with asthma. Vayu shows this difference explicitly.
+The **family risk assessment** evaluates each member individually — a "Moderate" AQI that's fine for a healthy adult can be "Severe" for a child with asthma. Vayu makes that difference visible.
 
-**Ask Vayu** is the AI chat, powered by Bedrock with visible tool-call chips. When it answers "the best time for a walk is 6-8 AM with average PM2.5 of 45," you can see it called `getForecast` and `getHouseholdRisk` to compute that answer. Trust through transparency.
+**Ask Vayu** shows its work. When it says "the best time for a walk is 6–8 AM, average PM2.5 of 45," you see it called `getForecast` and `getHouseholdRisk` to get there. Trust through transparency.
 
-Guest mode loads a pre-configured Delhi household with two members — so anyone can experience the full app without signing up.
+Guest mode loads a pre-configured Delhi household — two members, real AQI — so anyone experiences the full app without signing up.
 
-## Impact: Social Good at Scale
+## What I Learned
 
-Air pollution kills 7 million people annually. The families most affected — in South Asia, Sub-Saharan Africa, Southeast Asia — often lack access to personalized health guidance. Vayu is free, works offline as a PWA, speaks 11 languages, and runs on the AWS free tier.
+The "AI explains, code computes" pattern is transferable to any domain where accuracy matters more than fluency: finance, medicine, legal, environmental science. Amplify AI Kit's tool-calling made it practical without a custom orchestration layer, and showing the tool-call chips in the UI turned a trust problem into a trust advantage.
 
-It is not enough to show people a number. You have to show a mother that her child's risk is severe, that the best time to go outside is in two hours, and that switching from kerosene to LPG would cut her indoor PM2.5 by 60%. That is what Vayu does.
+Building offline-first with a PWA service worker was non-negotiable. In the regions where air quality is worst, internet is often unreliable. The app shell loads from cache; only the live data needs a network call.
 
-## Lessons Learned
+## Origin and Impact
 
-The "AI explains, code computes" pattern is the most important architectural decision I made. Health is a domain where hallucination is not a UX problem — it is a safety problem. By keeping all computation deterministic and using Bedrock only for narration with tool-calling, every answer is grounded and verifiable.
+Vayu builds on domain expertise from Saans, my earlier air quality prototype. The architecture, codebase, and every feature are new — built from scratch on AWS Amplify Gen 2 for this hackathon.
 
-Amplify AI Kit's tool-calling integration made this possible without building a custom orchestration layer. Define the tools, connect them to Bedrock, and the model calls them. The visible tool-call chips in the UI were my addition — judges and users alike should see *how* the AI arrived at its answer.
+Air pollution kills 7 million people annually. The families hit hardest — in South Asia, Sub-Saharan Africa, Southeast Asia — often lack access to personalized health guidance in their own language. Vayu is free, runs on the AWS free tier, works offline, and speaks 11 languages.
 
-Building for offline-first with a PWA service worker was essential. In the regions where air quality is worst, internet connectivity is often unreliable. The app shell loads from cache; only the air data needs a network call.
+It won't clean the air. But it can tell a mother: *your child's risk is severe right now — stay inside for two more hours, and switch your stove from kerosene to LPG to cut indoor PM2.5 by 60%.* That's not a number. That's a decision she can make.
 
-## Acknowledgment
-
-Vayu builds on domain knowledge from Saans, my earlier air quality prototype. The architecture, features, and codebase are entirely new, built from scratch on AWS Amplify Gen 2 for this hackathon.
-
-The name *Vayu* comes from the Sanskrit word for wind and air — the element that connects every breath we take.
+The name *Vayu* comes from the Sanskrit word for wind — the element that connects every breath we take.

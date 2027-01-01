@@ -51,7 +51,7 @@ export default function Home() {
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/dashboard"
-            className="w-full sm:w-auto px-8 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-lg shadow-sky-500/25 transition-all"
+            className="w-full sm:w-auto px-8 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold text-base shadow-lg shadow-sky-700/25 transition-all"
           >
             Open Dashboard
           </Link>
@@ -87,7 +87,7 @@ export default function Home() {
             className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 text-center"
           >
             <div className="text-2xl mb-3">{f.icon}</div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{f.title}</h3>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{f.title}</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{f.desc}</p>
           </div>
         ))}

@@ -13,6 +13,12 @@ export const metadata: Metadata = {
   description:
     'Live air quality data for any city on Earth. Personalized health plans, alerts, and AI-powered insights for your family.',
   keywords: ['air quality', 'AQI', 'PM2.5', 'health', 'family', 'alerts'],
+  openGraph: {
+    title: 'Vayu — Your Air Quality Guardian',
+    description: 'Live air quality for any city. Personalized health plans and AI insights for your family.',
+    type: 'website',
+  },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

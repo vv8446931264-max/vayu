@@ -2,15 +2,25 @@
 
 > Live pollution data for any city on Earth. Personalized health plans. Alerts before the air gets bad.
 
-**[Live Demo](https://TODO.amplifyapp.com)** | **[Demo Video](TODO)** | **[Article](TODO)**
+**[Live Demo](https://TODO.amplifyapp.com)** | **[Demo Video](TODO)** | **[Article](docs/ARTICLE.md)**
+
+`104 tests passing` · `0 TypeScript errors` · `13 AWS services` · `10+ languages`
 
 Built for the [Amplify Your Ideas Hackathon](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae) — **Social Good** category.
 
 ## Screenshots
 
-| Dashboard | Ask Vayu | Daily Plan |
+| Landing | Dashboard | Ask Vayu |
 |:-:|:-:|:-:|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Chat](docs/screenshots/chat.png) | ![Plan](docs/screenshots/plan.png) |
+| ![Landing](docs/screenshots/landing.png) | ![Dashboard](docs/screenshots/dashboard.png) | ![Chat](docs/screenshots/chat.png) |
+
+| Setup Wizard | Daily Plan | Dark Mode |
+|:-:|:-:|:-:|
+| ![Setup](docs/screenshots/setup.png) | ![Plan](docs/screenshots/plan.png) | ![Dark](docs/screenshots/dashboard-dark.png) |
+
+## Try It Now (No Sign-up)
+
+Guest mode loads a **Delhi demo household** — Aarav (5 yr, child) and Grandma (70, asthma) — with live AQI data. Click **"Try Demo (No Sign-up)"** on the landing page. Judges can explore everything — dashboard, Ask Vayu AI, daily plans, what-if simulator — without creating an account.
 
 ## What It Does
 
@@ -112,15 +122,14 @@ Open http://localhost:3000. Click **"Continue as Guest"** for an instant demo.
 - AWS account with Bedrock model access (us-east-1)
 - [AWS Amplify CLI](https://docs.amplify.aws/gen2/start/quickstart/)
 
-## Guest Mode (For Judges)
+## Guest Mode
 
-No sign-up required. Guest mode pre-loads a **Delhi demo household** with:
+No sign-up required. Guest mode pre-loads a **Delhi demo household** with two members whose health conditions trigger different risk levels at the same AQI:
 
-- **Aarav** (7, asthma) — school run scenario
-- **Grandma** (70, heart disease, elderly)
-- Live air quality data from Delhi (or your detected city)
+- **Aarav** (5, child) — outdoor play and school commute scenario
+- **Grandma** (70, asthma + elderly) — indoor safety and medication timing
 
-Judges can explore the full app — dashboard, Ask Vayu AI, daily plans, alerts — without creating an account.
+Live air quality data loads automatically for Delhi (or your detected city).
 
 ## Key Features
 
@@ -162,6 +171,11 @@ Real-time indoor PM2.5 estimation based on outdoor levels, ventilation, cooking 
 - [Security](docs/SECURITY.md) — authentication, authorization, input validation, AI safety
 - [Limitations](docs/LIMITATIONS.md) — honest constraints and trade-offs
 - [Agent Toolkit](docs/AGENT_TOOLKIT.md) — AWS Agent Toolkit usage log
+- [Hackathon Article](docs/ARTICLE.md) — submission article (950 words)
+
+## Acknowledgment
+
+Vayu builds on domain knowledge from [Saans](https://github.com/vv8446931264-max/saans), my earlier air quality prototype built on AWS Lambda + Bedrock. The architecture, features, and codebase are entirely new — built from scratch on AWS Amplify Gen 2.
 
 ## License
 
