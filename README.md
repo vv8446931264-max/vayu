@@ -2,7 +2,7 @@
 
 > Live pollution data for any city on Earth. Personalized health plans. Alerts before the air gets bad.
 
-**[Live Demo](https://TODO.amplifyapp.com)** | **[Demo Video](TODO)** | **[Article](docs/ARTICLE.md)**
+**[Live Demo](https://main.d1cxjvktuw7wto.amplifyapp.com)** | **[Demo Video](TODO)** | **[Article](docs/ARTICLE.md)**
 
 `104 tests passing` · `0 TypeScript errors` · `13 AWS services` · `10+ languages`
 
