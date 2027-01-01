@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import {
   computeAqi,
   detectAqiStandard,
@@ -149,12 +150,27 @@ function formatResponse(message: string, tools: ToolCall[]): string {
   return parts.join("\n\n") + "\n\nNote: Always consult a healthcare professional for medical advice.";
 }
 
-export async function POST(req: NextRequest) {
-  const { message } = await req.json();
+const AskVayuSchema = z.object({
+  message: z.string().min(1).max(2000),
+});
 
-  if (!message || typeof message !== "string") {
-    return NextResponse.json({ error: "Message required" }, { status: 400 });
+export async function POST(req: NextRequest) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+
+  const parsed = AskVayuSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
+  }
+
+  const { message } = parsed.data;
 
   const tools = matchTools(message);
   const answer = formatResponse(message, tools);

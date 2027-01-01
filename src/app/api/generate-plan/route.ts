@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import {
   computeAqi,
   detectAqiStandard,
@@ -10,38 +11,54 @@ import {
 
 // TODO: Replace with Bedrock generatePlan for personalized narration
 
-interface PlanRequest {
-  pm25: number;
-  pm10: number;
-  temperature: number;
-  humidity: number;
-  windSpeed: number;
-  countryCode: string;
-  memberConditions: Array<"ASTHMA" | "HEART" | "PREGNANCY" | "CHILD" | "ELDERLY" | "NONE">;
-  hasPurifier: boolean;
-  purifierCadr?: number;
-  cookingFuel: 'lpg' | 'biomass' | 'kerosene' | 'electric';
-  roomSizeSqm: number;
-  hourlyPm25?: number[];
-}
+const PlanRequestSchema = z.object({
+  pm25: z.number().min(0).max(2000).default(150),
+  pm10: z.number().min(0).max(2000).default(80),
+  temperature: z.number().min(-60).max(60).default(15),
+  humidity: z.number().min(0).max(100).default(60),
+  windSpeed: z.number().min(0).max(200).default(2),
+  countryCode: z.string().min(2).max(3).default('US'),
+  memberConditions: z.array(
+    z.enum(['ASTHMA', 'HEART', 'PREGNANCY', 'CHILD', 'ELDERLY', 'NONE']),
+  ).default([]),
+  hasPurifier: z.boolean().default(false),
+  purifierCadr: z.number().min(0).max(1500).optional(),
+  cookingFuel: z.enum(['lpg', 'biomass', 'kerosene', 'electric']).default('lpg'),
+  roomSizeSqm: z.number().min(1).max(500).default(20),
+  hourlyPm25: z.array(z.number().min(0).max(2000)).max(168).optional(),
+});
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as PlanRequest;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
+
+    const parsed = PlanRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Validation failed', details: parsed.error.flatten().fieldErrors },
+        { status: 400 },
+      );
+    }
+
     const {
-      pm25 = 150,
-      pm10 = 80,
-      temperature = 15,
-      humidity = 60,
-      windSpeed = 2,
-      countryCode = 'US',
-      memberConditions = [],
-      hasPurifier = false,
+      pm25,
+      pm10,
+      temperature,
+      humidity,
+      windSpeed,
+      countryCode,
+      memberConditions,
+      hasPurifier,
       purifierCadr,
-      cookingFuel = 'lpg',
-      roomSizeSqm = 20,
+      cookingFuel,
+      roomSizeSqm,
       hourlyPm25,
-    } = body;
+    } = parsed.data;
 
     const standard = detectAqiStandard(countryCode);
     const aqi = computeAqi({ pm25, pm10 }, standard);

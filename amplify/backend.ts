@@ -5,6 +5,7 @@ import { storage } from './storage/resource';
 import { fetchAir } from './functions/fetchAir/resource';
 import { pollLocations } from './functions/pollLocations/resource';
 import { sendAlert } from './functions/sendAlert/resource';
+import { textToSpeech } from './functions/textToSpeech/resource';
 
 const backend = defineBackend({
   auth,
@@ -13,4 +14,5 @@ const backend = defineBackend({
   fetchAir,
   pollLocations,
   sendAlert,
+  textToSpeech,
 });
