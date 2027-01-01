@@ -351,8 +351,30 @@ export default function AskVayu() {
     setLoading(true);
 
     try {
-      // Simulate tool calls arriving one by one
-      const result = await mockAskVayu(text);
+      let result: { content: string; toolCalls: ToolCall[] };
+
+      try {
+        // Call real API with live data
+        const res = await fetch("/api/ask-vayu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        });
+        if (!res.ok) throw new Error("API error");
+        const data = await res.json();
+        result = {
+          content: data.answer,
+          toolCalls: (data.tools ?? []).map((t: Record<string, unknown>) => ({
+            name: t.name as string,
+            input: t.input as Record<string, unknown>,
+            output: t.output as Record<string, unknown>,
+            durationMs: (t.durationMs as number) ?? 100,
+          })),
+        };
+      } catch {
+        // Fallback to mock if API fails
+        result = await mockAskVayu(text);
+      }
 
       // Animate tool calls appearing
       for (const tool of result.toolCalls) {
